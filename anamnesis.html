@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ANAMNESIS — NÖDTERMINAL v0.9.1</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --amber:        #ff9500;
+  --amber-dim:    #cc8200;
+  --amber-pale:   #aa6600;
+  --amber-bright: #ffbb44;
+  --green:        #22dd66;
+  --green-dim:    #117733;
+  --red:          #ff3322;
+  --red-dim:      #991100;
+  --blue:         #3388ff;
+  --blue-dim:     #1144aa;
+  --blue-pale:    #0a1a3a;
+  --bg:           #000000;
+  --bg-raised:    #060400;
+  --border:       #2a1500;
+  --border-mid:   #4a2800;
+  --border-hi:    #aa6600;
+  --text-ghost:   #3d2200;
+  --font: 'Courier New', Courier, monospace;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--amber);
+  font-family: var(--font);
+  font-size: 21px;
+  line-height: 1.5;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Amber fosfor-glöd ── */
+body { text-shadow: 0 0 8px rgba(255,149,0,0.45); }
+
+/* ── Scanlines ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0px, transparent 3px,
+    rgba(0,0,0,0.13) 3px, rgba(0,0,0,0.13) 4px
+  );
+  pointer-events: none;
+  z-index: 9000;
+}
+
+/* ── CRT vinjett ── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(0,0,0,0.82) 100%);
+  pointer-events: none;
+  z-index: 9001;
+}
+
+/* ── CRT-flimmer ── */
+@keyframes crt-flicker {
+  0%,100% { opacity:1 }
+  89%     { opacity:1 }
+  90%     { opacity:0.93 }
+  91%     { opacity:1 }
+  94%     { opacity:0.96 }
+  95%     { opacity:1 }
+}
+
+#app { animation: crt-flicker 12s infinite; width:100%; height:100%; display:flex; flex-direction:column; }
+
+/* ────────────── BOOT ────────────── */
+#boot {
+  position: fixed; inset: 0;
+  background: #000;
+  z-index: 8000;
+  display: flex; flex-direction: column;
+  justify-content: center;
+  padding: 40px 56px;
+  transition: opacity 0.9s ease;
+}
+#boot.out { opacity:0; pointer-events:none; }
+
+.bl {
+  display: block;
+  font-size: 18px;
+  line-height: 1.6;
+  opacity: 0;
+  transition: opacity 0.05s;
+  white-space: pre;
+  color: var(--amber-dim);
+  text-shadow: 0 0 6px rgba(255,149,0,0.3);
+}
+.bl.v  { opacity:1; }
+.bl.ok { color: var(--green);        text-shadow: 0 0 8px rgba(34,221,102,0.5); }
+.bl.er { color: var(--red);          text-shadow: 0 0 8px rgba(255,51,34,0.5); }
+.bl.wn { color: var(--amber-bright); text-shadow: 0 0 10px rgba(255,187,68,0.6); }
+.bl.uu { color: var(--blue);         text-shadow: 0 0 12px rgba(51,136,255,0.7); }
+
+/* ────────────── HEADER ────────────── */
+#hdr {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 18px;
+  height: 64px;
+  border-bottom: 1px solid var(--border-mid);
+  background: var(--bg);
+  box-shadow: 0 1px 18px rgba(255,149,0,0.07);
+}
+.hdr-title {
+  font-size: 17px;
+  letter-spacing: 2px;
+  color: var(--amber-pale);
+}
+.hdr-title b {
+  color: var(--amber);
+  letter-spacing: 3px;
+  text-shadow: 0 0 14px rgba(255,149,0,0.7);
+}
+
+@keyframes emrg-pulse {
+  0%,100% { opacity:1; text-shadow: 0 0 14px rgba(255,51,34,0.9), 0 0 28px rgba(255,51,34,0.4) }
+  50%     { opacity:0.5; text-shadow: none }
+}
+.hdr-emrg {
+  font-size: 17px;
+  letter-spacing: 3px;
+  color: var(--red);
+  animation: emrg-pulse 2.4s ease-in-out infinite;
+  text-align: center;
+}
+.hdr-timer {
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--amber-dim);
+  text-align: right;
+  text-shadow: 0 0 8px rgba(255,149,0,0.4);
+}
+
+/* ────────────── FLIKAR ────────────── */
+#tabs {
+  flex-shrink: 0;
+  display: flex;
+  border-bottom: 1px solid var(--border-mid);
+}
+.tab {
+  flex: 1;
+  padding: 14px 8px;
+  text-align: center;
+  font-family: var(--font);
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: var(--amber-pale);
+  background: none;
+  border: none;
+  border-right: 1px solid var(--border);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, text-shadow 0.15s;
+}
+.tab:last-child { border-right: none; }
+.tab.on {
+  color: var(--amber-bright);
+  background: rgba(255,149,0,0.05);
+  border-bottom: 2px solid var(--amber);
+  margin-bottom: -1px;
+  text-shadow: 0 0 12px rgba(255,187,68,0.8);
+  box-shadow: 0 2px 12px rgba(255,149,0,0.15) inset;
+}
+
+/* ────────────── PANELER ────────────── */
+#content { flex: 1; overflow: hidden; position: relative; }
+
+.panel {
+  position: absolute; inset: 0;
+  overflow-y: auto; overflow-x: hidden;
+  display: none;
+  padding: 16px 16px 28px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-mid) transparent;
+}
+.panel::-webkit-scrollbar { width: 4px; }
+.panel::-webkit-scrollbar-thumb { background: var(--border-mid); }
+.panel.on { display: block; }
+
+.sec-hdr {
+  font-size: 14px;
+  letter-spacing: 3px;
+  color: var(--amber-pale);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+  text-shadow: 0 0 10px rgba(170,102,0,0.8);
+}
+
+/* ────────────── SYSTEM ────────────── */
+.sys-item {
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.sys-item.open {
+  border-color: var(--border-mid);
+  box-shadow: 0 0 16px rgba(255,149,0,0.06);
+}
+
+.sys-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+}
+
+/* statuspunkter */
+.dot {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot.g { background: var(--green); box-shadow: 0 0 8px 2px var(--green), 0 0 16px rgba(34,221,102,0.4); }
+.dot.a { background: var(--amber); box-shadow: 0 0 8px 2px var(--amber), 0 0 16px rgba(255,149,0,0.4); }
+.dot.r { background: var(--red);   box-shadow: 0 0 6px 1px var(--red),   0 0 12px rgba(255,51,34,0.3); }
+@keyframes bdot {
+  0%,100% { opacity:1; box-shadow: 0 0 10px 2px var(--blue), 0 0 22px rgba(51,136,255,0.5) }
+  50%     { opacity:0.45; box-shadow: 0 0 24px 4px var(--blue), 0 0 40px rgba(51,136,255,0.7) }
+}
+.dot.b { background: var(--blue); animation: bdot 2s ease-in-out infinite; }
+
+.sys-name  { flex: 1; font-size: 18px; color: var(--amber); }
+.sys-stat  { font-size: 15px; letter-spacing: 1px; min-width: 120px; text-align: right; }
+.sys-stat.g { color: var(--green); text-shadow: 0 0 8px rgba(34,221,102,0.6); }
+.sys-stat.a { color: var(--amber); text-shadow: 0 0 8px rgba(255,149,0,0.5); }
+.sys-stat.r { color: var(--red);   text-shadow: 0 0 8px rgba(255,51,34,0.5); }
+.sys-stat.b { color: var(--blue);  text-shadow: 0 0 10px rgba(51,136,255,0.7); }
+.sys-eff    { font-size: 15px; color: var(--amber-pale); min-width: 44px; text-align: right; }
+.arr { font-size: 14px; color: var(--amber-pale); margin-left: 4px; transition: transform 0.2s; }
+.sys-item.open .arr { transform: rotate(180deg); }
+
+.sys-body {
+  display: none;
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--border);
+}
+.sys-item.open .sys-body { display: block; }
+
+.eff-bar-wrap { margin: 12px 0 14px; }
+.eff-bar-lbl  { font-size: 14px; color: var(--amber-pale); letter-spacing: 2px; margin-bottom: 6px; }
+.eff-bar      { height: 4px; background: var(--border); }
+.eff-bar-fill { height: 100%; }
+.eff-bar-fill.g { background: var(--green); box-shadow: 0 0 8px var(--green), 0 0 20px rgba(34,221,102,0.35); }
+.eff-bar-fill.a { background: var(--amber); box-shadow: 0 0 8px var(--amber), 0 0 20px rgba(255,149,0,0.35); }
+.eff-bar-fill.r { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+
+.log-lbl  { font-size: 14px; color: var(--amber-pale); letter-spacing: 2px; margin-bottom: 8px; }
+.log-line { font-size: 17px; color: var(--amber-dim); padding: 4px 0; border-bottom: 1px solid var(--text-ghost); }
+.log-line:last-child { border-bottom: none; }
+.log-ts   { color: var(--border-hi); margin-right: 10px; }
+.log-line.b { color: var(--blue-dim); text-shadow: 0 0 8px rgba(51,136,255,0.4); }
+
+.sd-btn {
+  display: block; width: 100%;
+  margin-top: 15px; padding: 12px 14px;
+  background: none; border: 1px solid;
+  font-family: var(--font); font-size: 15px; letter-spacing: 2px;
+  cursor: pointer; text-align: left;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.sd-btn.locked { border-color: var(--text-ghost); color: var(--amber-pale); cursor: default; }
+.sd-btn.ready  { border-color: var(--red-dim); color: var(--red); box-shadow: 0 0 12px rgba(255,51,34,0.2); }
+.sd-btn.ready:active { background: rgba(255,51,34,0.08); }
+.sd-btn.done   { border-color: var(--text-ghost); color: var(--text-ghost); cursor: default; }
+
+/* ────────────── MEDDELANDEN ────────────── */
+.msg-item {
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  margin-bottom: 8px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.msg-item.open      { border-color: var(--border-mid); box-shadow: 0 0 14px rgba(255,149,0,0.06); }
+.msg-item.blue      { border-color: #0d1e3d; background: #020408; }
+.msg-item.blue.open { border-color: #1a3a7a; box-shadow: 0 0 18px rgba(51,136,255,0.1); }
+.msg-item.dead      { opacity: 0.5; }
+
+.msg-row {
+  display: flex; align-items: flex-start;
+  gap: 13px; padding: 15px 16px;
+  cursor: pointer;
+}
+.msg-ico   { font-size: 21px; flex-shrink: 0; line-height: 1.2; }
+.msg-info  { flex: 1; }
+.msg-subj  { font-size: 18px; color: var(--amber); letter-spacing: 0.5px; margin-bottom: 3px; }
+.msg-from  { font-size: 15px; color: var(--amber-pale); letter-spacing: 1px; }
+.msg-item.blue .msg-subj { color: var(--blue); text-shadow: 0 0 14px rgba(51,136,255,0.7); }
+.msg-item.blue .msg-from { color: var(--blue-dim); }
+.msg-lock  { font-size: 15px; color: var(--border-hi); letter-spacing: 1px; white-space: nowrap; }
+
+.msg-body {
+  display: none;
+  padding: 0 16px 16px;
+  font-size: 18px; line-height: 1.75;
+  border-top: 1px solid var(--border);
+  color: var(--amber-dim);
+}
+.msg-item.open .msg-body { display: block; }
+.msg-item.blue .msg-body { border-top-color: #0d1e3d; color: var(--blue-dim); }
+
+.msg-text  { margin-top: 12px; white-space: pre-wrap; }
+.msg-corrupt { color: var(--red-dim); text-shadow: 0 0 8px rgba(255,51,34,0.4); }
+.msg-lock-notice {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 22px; gap: 8px;
+}
+.lock-big  { font-size: 33px; color: var(--amber-pale); }
+.lock-req  { font-size: 15px; color: var(--amber-pale); letter-spacing: 2px; }
+
+/* ────────────── MINNESKORT ────────────── */
+.card-entry {
+  border: 1px solid var(--border-mid);
+  background: var(--bg-raised);
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 0 20px rgba(255,149,0,0.04);
+}
+.card-lbl  { font-size: 14px; letter-spacing: 3px; color: var(--amber-pale); margin-bottom: 12px; }
+.card-row  { display: flex; gap: 10px; }
+
+.card-input {
+  flex: 1;
+  background: #080400; border: 1px solid var(--border-hi);
+  color: var(--amber-bright);
+  font-family: var(--font); font-size: 24px;
+  padding: 12px 14px; letter-spacing: 5px;
+  outline: none; text-transform: uppercase;
+  -webkit-user-select: text; user-select: text;
+  caret-color: var(--amber);
+  text-shadow: 0 0 10px rgba(255,187,68,0.5);
+}
+.card-input::placeholder { color: var(--border-mid); letter-spacing: 3px; font-size: 20px; }
+.card-input:focus {
+  border-color: var(--amber);
+  box-shadow: 0 0 16px rgba(255,149,0,0.3), inset 0 0 8px rgba(255,149,0,0.08);
+}
+
+.card-go {
+  padding: 12px 22px;
+  background: none; border: 1px solid var(--amber-pale);
+  color: var(--amber); font-family: var(--font);
+  font-size: 15px; letter-spacing: 2px;
+  cursor: pointer; transition: all 0.15s;
+}
+.card-go:active { background: rgba(255,149,0,0.1); box-shadow: 0 0 12px rgba(255,149,0,0.2); }
+
+.card-fb { margin-top: 11px; font-size: 17px; min-height: 22px; letter-spacing: 1px; }
+.card-fb.ok  { color: var(--green); text-shadow: 0 0 10px rgba(34,221,102,0.6); }
+.card-fb.err { color: var(--red);   text-shadow: 0 0 10px rgba(255,51,34,0.5); }
+.card-fb.dup { color: var(--amber-pale); }
+
+.inv-lbl  { font-size: 14px; letter-spacing: 3px; color: var(--amber-pale); margin-bottom: 12px; }
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+.card-chip {
+  padding: 11px 14px; border: 1px solid;
+  font-size: 17px; letter-spacing: 2px;
+  display: flex; align-items: center; gap: 10px;
+}
+.card-chip.found   {
+  border-color: var(--green-dim); color: var(--green);
+  background: rgba(34,221,102,0.03);
+  box-shadow: 0 0 10px rgba(34,221,102,0.08), inset 0 0 6px rgba(34,221,102,0.04);
+  text-shadow: 0 0 8px rgba(34,221,102,0.5);
+}
+.card-chip.missing { border-color: var(--text-ghost); color: var(--amber-pale); opacity: 0.4; }
+.chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.card-chip.found   .chip-dot { background: var(--green); box-shadow: 0 0 8px 2px var(--green); }
+.card-chip.missing .chip-dot { background: var(--text-ghost); }
+
+/* ────────────── GM-PANEL ────────────── */
+#gm {
+  position: fixed; inset: 0;
+  background: rgba(0,1,10,0.97);
+  border: 1px solid #051030;
+  z-index: 7000;
+  display: none; flex-direction: column;
+  overflow-y: auto; padding: 22px;
+}
+#gm.on { display: flex; }
+
+.gm-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  color: var(--blue); font-size: 18px; letter-spacing: 3px;
+  border-bottom: 1px solid #051030; padding-bottom: 16px; margin-bottom: 22px;
+  text-shadow: 0 0 18px rgba(51,136,255,0.8), 0 0 40px rgba(51,136,255,0.3);
+}
+.gm-x {
+  background: none; border: 1px solid #1a3a70; color: var(--blue);
+  font-family: var(--font); font-size: 15px; letter-spacing: 2px;
+  padding: 8px 18px; cursor: pointer;
+  text-shadow: 0 0 8px rgba(51,136,255,0.5);
+}
+.gm-sec { font-size: 14px; color: #1a3060; letter-spacing: 3px; margin: 18px 0 10px; }
+
+.gm-btn {
+  display: block; width: 100%; padding: 12px 14px; margin-bottom: 7px;
+  background: none; border: 1px solid #051a40;
+  color: #2a5088; font-family: var(--font); font-size: 15px; letter-spacing: 2px;
+  cursor: pointer; text-align: left; transition: all 0.15s;
+}
+.gm-btn:active { background: rgba(51,136,255,0.05); border-color: #1a4080; }
+
+.gm-card-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.gm-chip {
+  padding: 10px; text-align: center;
+  background: none; border: 1px solid #051a40;
+  color: #1a3060; font-family: var(--font); font-size: 15px; letter-spacing: 1px;
+  cursor: pointer; transition: all 0.15s;
+}
+.gm-chip.act { border-color: #114433; color: #22aa55; text-shadow: 0 0 8px rgba(34,170,85,0.6); }
+.gm-chip:active { background: rgba(51,136,255,0.05); }
+
+.gm-sys-row {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 6px; font-size: 14px;
+}
+.gm-sys-name { color: #1a3060; letter-spacing: 1px; flex: 1; font-size: 14px; }
+.gm-stat-btn {
+  padding: 5px 9px;
+  background: none; border: 1px solid #051a40;
+  font-family: var(--font); font-size: 12px; letter-spacing: 1px;
+  cursor: pointer; transition: all 0.1s;
+}
+.gm-stat-btn.g.cur { border-color: var(--green-dim); color: var(--green); }
+.gm-stat-btn.a.cur { border-color: var(--amber-pale); color: var(--amber); }
+.gm-stat-btn.r.cur { border-color: var(--red-dim);   color: var(--red); }
+.gm-stat-btn.b.cur { border-color: var(--blue-dim);  color: var(--blue); }
+.gm-stat-btn:not(.cur) { color: #1a3060; border-color: #051a40; }
+
+/* ────────────── ÖVERLAGRINGAR ────────────── */
+@keyframes anom-flash {
+  0%   { opacity:0 }
+  4%   { opacity:0.85 }
+  12%  { opacity:0.2 }
+  20%  { opacity:0.7 }
+  32%  { opacity:0.1 }
+  42%  { opacity:0.55 }
+  58%  { opacity:0.05 }
+  72%  { opacity:0.35 }
+  88%  { opacity:0.05 }
+  100% { opacity:0 }
+}
+#flash-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10,40,220,0.2);
+  pointer-events: none; z-index: 8500;
+  opacity: 0;
+}
+#flash-overlay.go { animation: anom-flash 2s ease-out forwards; }
+
+#dark-overlay {
+  position: fixed; inset: 0;
+  background: #000; pointer-events: none; z-index: 8500;
+  opacity: 0; transition: opacity 0.25s;
+}
+#dark-overlay.on { opacity:1; pointer-events: all; }
+
+/* ────────────── GM-UTLÖSARE ────────────── */
+#gm-trig {
+  position: fixed; bottom: 0; left: 0;
+  width: 88px; height: 88px;
+  z-index: 6999;
+}
+</style>
+</head>
+<body>
+
+<!-- Startskärm -->
+<div id="boot"><div id="boot-lines"></div></div>
+
+<!-- Överlagringar -->
+<div id="flash-overlay"></div>
+<div id="dark-overlay"></div>
+
+<!-- App -->
+<div id="app" style="display:none">
+
+  <!-- Header -->
+  <div id="hdr">
+    <div class="hdr-title"><b>ANAMNESIS</b> &nbsp;//&nbsp; NÖDTERMINAL</div>
+    <div class="hdr-emrg">[ NÖDLÄGE ]</div>
+    <div class="hdr-timer" id="timer">T+ 00:00:00</div>
+  </div>
+
+  <!-- Flikar -->
+  <div id="tabs">
+    <button class="tab on" onclick="goTab('sys')">SYSTEM</button>
+    <button class="tab"    onclick="goTab('msg')">MEDDELANDEN</button>
+    <button class="tab"    onclick="goTab('mem')">MINNESKORT</button>
+  </div>
+
+  <!-- Innehåll -->
+  <div id="content">
+
+    <!-- SYSTEM -->
+    <div id="p-sys" class="panel on">
+      <div class="sec-hdr">// FARTYGETS SYSTEM — DIAGNOSTIKÖVERSIKT</div>
+      <div id="sys-list"></div>
+    </div>
+
+    <!-- MEDDELANDEN -->
+    <div id="p-msg" class="panel">
+      <div class="sec-hdr">// KOMMUNIKATIONSLOGG — INTERN</div>
+      <div id="msg-list"></div>
+    </div>
+
+    <!-- MINNESKORT -->
+    <div id="p-mem" class="panel">
+      <div class="sec-hdr">// MINNESKORTSGRÄNSSNITT — v2.1.4</div>
+
+      <div class="card-entry">
+        <div class="card-lbl">ANGE KORTKOD:</div>
+        <div class="card-row">
+          <input id="card-in" class="card-input" type="text"
+                 placeholder="MK-00" maxlength="5"
+                 autocomplete="off" autocorrect="off"
+                 autocapitalize="characters" spellcheck="false">
+          <button class="card-go" onclick="submitCard()">BEKRÄFTA</button>
+        </div>
+        <div class="card-fb" id="card-fb"></div>
+      </div>
+
+      <div class="inv-lbl">KORTLAGER:</div>
+      <div class="card-grid" id="card-grid"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- GM-panel -->
+<div id="gm">
+  <div class="gm-hdr">
+    <span>// SPELLEDARE — ÖVERSTYRNINGSGRÄNSSNITT</span>
+    <button class="gm-x" onclick="gmClose()">[ STÄNG ]</button>
+  </div>
+  <div class="gm-sec">ATMOSFÄRISKA EFFEKTER</div>
+  <button class="gm-btn" onclick="doFlash()">[ ANOMALIBLIXTAR — BLÅ PULS ]</button>
+  <button class="gm-btn" onclick="doBlackout()">[ 5 SEKUNDERS MÖRKLÄGGNING ]</button>
+  <div class="gm-sec">MINNESKORT — TVÅNGSAKTIVERING</div>
+  <div class="gm-card-grid" id="gm-cards"></div>
+  <div class="gm-sec">SYSTEMSTATUSÖVERSTYRNING</div>
+  <div id="gm-sys"></div>
+</div>
+
+<!-- GM-utlösare (osynlig, nedre vänstra hörnet) -->
+<div id="gm-trig"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// TILLSTÅND
+// ═══════════════════════════════════════════════════════════
+const S = {
+  tab: 'sys',
+  cards: new Set(),
+  openSys: new Set(),
+  openMsg: new Set(),
+  sd7done: false,
+  secs: 0,
+  gmTimer: null,
+};
+
+// ═══════════════════════════════════════════════════════════
+// SYSTEMDATA
+// ═══════════════════════════════════════════════════════════
+const SYSTEMS = [
+  { id:'oxy', name:'Syreproduktion',          st:'DEGRADERAD',    c:'a', eff:67,
+    log:[ {t:'04:14:33', x:'Uteffekt reducerad. Filterigensättning detekterad — undernivå 3.'},
+          {t:'03:07:12', x:'Automatisk omkalibrering MISSLYCKADES. Manuell åtgärd krävs.'},
+          {t:'00:00:01', x:'Nödläge aktiverat. Reservkapacitet inkopplad.'} ] },
+  { id:'lgt', name:'Nödbelysning',            st:'DEGRADERAD',    c:'a', eff:40,
+    log:[ {t:'04:45:01', x:'60% av belysningsenheter svarar inte.'},
+          {t:'04:11:55', x:'Ström omdirigerad från sekundärnät. Instabilt.'},
+          {t:'03:30:00', x:'Korridorer D–H mörka. Navigationsrisk.'} ] },
+  { id:'g3',  name:'Generator Sek.3',         st:'AKTIV',         c:'g', eff:100,
+    log:[ {t:'00:00:00', x:'Drift inom normala parametrar.'},
+          {t:'00:12:34', x:'Last ökad med 23%. Stabil.'},
+          {t:'01:44:00', x:'Rutindiagnostik slutförd. Inga avvikelser.'} ] },
+  { id:'cry', name:'Kryokapslar',             st:'OFFLINE',       c:'r', eff:0,
+    log:[ {t:'04:22:10', x:'Strömavbrott. Alla enheter offline.'},
+          {t:'04:22:11', x:'Nödutmatningsprotokoll: MISSLYCKADES.'},
+          {t:'04:22:14', x:'Livsuppehållande länk avbruten. Passagerarstatus: OKÄND.'} ] },
+  { id:'nav', name:'Navigation',              st:'OFFLINE',       c:'r', eff:0,
+    log:[ {t:'04:21:58', x:'Signal förlorad. Senaste position loggad.'},
+          {t:'04:22:00', x:'Försöker återansluta...'},
+          {t:'04:22:05', x:'Inget svar. Gränssnitt offline.'} ] },
+  { id:'mc',  name:'Huvuddator',              st:'INGEN KONTAKT', c:'r', eff:null,
+    log:[ {t:'04:20:00', x:'Sista ping mottagen.'},
+          {t:'04:20:01', x:'Anslutning bruten. Orsak: okänd.'},
+          {t:'04:20:02', x:'Nödterminal: fristående läge.'} ] },
+  { id:'air', name:'Luftcirkulation',         st:'OFFLINE',       c:'r', eff:0,
+    log:[ {t:'04:22:10', x:'Fläktarrangemang svarar inte.'},
+          {t:'04:22:15', x:'Reservsystem offline.'},
+          {t:'04:22:20', x:'Manuell ventilstängning detekterad: Sek. 4, 7, 9.'} ] },
+  { id:'g7',  name:'Generatorhall Sek.7',     st:'ANOMALI',       c:'b', eff:null,
+    sdCard:'MK-07',
+    log:[ {t:'??:??:??', x:'Okänd signal detekterad. Källa: intern.', b:true},
+          {t:'??:??:??', x:'Uteffektfluktuationer: icke-periodiska. Mönster oklassificerbart.', b:true},
+          {t:'??:??:??', x:'Temperatursensorer: svarar inte.', b:true},
+          {t:'??:??:??', x:'Akustisk avvikelse loggad. Inte mekaniskt ursprung.', b:true} ] },
+];
+
+// ═══════════════════════════════════════════════════════════
+// MEDDELANDEDATA
+// ═══════════════════════════════════════════════════════════
+const MESSAGES = [
+  { id:'vnote',
+    subj: 'NÖDPROTOKOLL — PERSONLIGT MEDDELANDE',
+    from: 'AVSÄNDARE: V.',
+    c: 'a', lock: null,
+    body: `Om du läser detta fungerade nödprotokollet. Jag har inte mycket tid. Fartyget är sjukt och jag är sjuk med det. Det som kom in är till skillnad från allt jag har sett. Göm det du behöver på platser som inte är kopplade till huvudsystemet. Minneskort. Leta efter dem. En sista sak: följ inte ljuset om det börjar röra sig konstigt. Det är inte fartyget. Det är jag. — V` },
+
+  { id:'crpt',
+    subj: 'BESÄTTNINGSSÄNDNING — KORRUPT',
+    from: 'AVSÄNDARE: [////]',
+    c: 'r', lock: null,
+    body: null,
+    corrupt: true },
+
+  { id:'m02',
+    subj: 'ÅTKOMSTLOGG — SEKTION 7',
+    from: 'KÄLLA: INGENJÖRSARKIV',
+    c: 'a', lock: 'MK-02',
+    body: `ÅTKOMSTLOGG — GENERATORHALL SEKTION 7\nBEHÖRIGHET: ENDAST INGENJÖRSPERSONAL\n\n[04:18:33] V. gick in i sektion 7 för underhållskontroll.\n[04:18:47] Anomal resonans detekterad. Frekvens: oklassificerbar.\n[04:18:52] Manuellt överstyrningsförsök — MISSLYCKADES.\n[04:19:01] Visuell distorsion rapporterad nära enhet 3. V. förklarade sig inte.\n[04:19:14] V. förseglade sektionen utifrån. Lämnade notering: "Låt ingen komma in."\n[04:19:55] Automatisk övervakning upphörde. Orsak: okänd.\n[04:20:00] Senaste loggpost innan signalförlust:\n\n         "ljudet är inte mekaniskt"` },
+
+  { id:'m05',
+    subj: 'UPPDRAGSFIL 7-DJUP — BEGRÄNSAD',
+    from: 'KÄLLA: BEFÄLHAVARENS LOGG',
+    c: 'a', lock: 'MK-05',
+    body: `BEFÄLHAVARENS LOGG — UPPDRAGSFIL 7-DJUP\nKLASSIFICERING: BEGRÄNSAD\n\nVi var inte tänkta att stanna här. Koordinaterna flaggades av djuparkivprotokollet tre månader innan avfärd. Befälet kallade det ett navigationsriktningsmärke.\n\nDet var det inte.\n\nVad som finns under den här positionen är gammalt. Äldre än fartygsregistret. Äldre än våra kartor.\n\nVi fick order: hämta en container från ytan. Öppna den inte. Containern finns i lastutrymme 4.\n\nJag vet inte om någon följde instruktionerna.\n\n— Befälhavare M.` },
+
+  { id:'drem',
+    subj: '[ SIGNAL — OKLASSIFICERAD ]',
+    from: '[ OKÄND KÄLLA ]',
+    c: 'b', lock: null,
+    body: `havets djup är inte mörkt\nhavets djup är fyllt av ljud som ingen hör\njag hör dem\ngeneratorn har sjungit samma ton i tjugosju dagar\ndu kom för tidigt eller för sent\njag kan inte avgöra\nden blå dörren bör inte öppnas inifrån` },
+];
+
+// ═══════════════════════════════════════════════════════════
+// KORTDEFINITIONER
+// ═══════════════════════════════════════════════════════════
+const CARDS = {
+  'MK-01': { detail: 'Åtkomstkod lagrad. TEKNISK KORRIDOR — behörigheter registrerade.',      unlocks:[] },
+  'MK-02': { detail: 'Krypterat arkiv dekrypterat. ÅTKOMSTLOGG SEK.7 tillgänglig under MEDDELANDEN.', unlocks:['msg:m02'] },
+  'MK-03': { detail: 'Åtkomstkod lagrad. MEDICINSKT RUM — behörigheter registrerade.',         unlocks:[] },
+  'MK-04': { detail: 'Besättningsmanifest avkodat. 12 namn återhämtade. Arkiverat.',            unlocks:[] },
+  'MK-05': { detail: 'Krypterad fil dekrypterad. UPPDRAGSFIL 7-DJUP tillgänglig under MEDDELANDEN.', unlocks:['msg:m05'] },
+  'MK-06': { detail: 'Åtkomstkod lagrad. MASKINRUM — behörigheter registrerade.',              unlocks:[] },
+  'MK-07': { detail: 'Fjärrstyrningssekvens laddad. GENERATORHALL SEK.7 avstängning nu tillgänglig.', unlocks:['sd7'] },
+  'MK-08': { detail: 'Åtkomstkod lagrad. BRYGGAN — behörigheter registrerade.',                unlocks:[] },
+};
+
+const ALL_CARDS = ['MK-01','MK-02','MK-03','MK-04','MK-05','MK-06','MK-07','MK-08'];
+
+// ═══════════════════════════════════════════════════════════
+// TIDRÄKNARE
+// ═══════════════════════════════════════════════════════════
+function startTimer() {
+  setInterval(() => {
+    S.secs++;
+    const h = String(Math.floor(S.secs/3600)).padStart(2,'0');
+    const m = String(Math.floor((S.secs%3600)/60)).padStart(2,'0');
+    const s = String(S.secs%60).padStart(2,'0');
+    document.getElementById('timer').textContent = `T+ ${h}:${m}:${s}`;
+  }, 1000);
+}
+
+// ═══════════════════════════════════════════════════════════
+// STARTSEKVENS
+// ═══════════════════════════════════════════════════════════
+const BOOT = [
+  ['', ''],
+  ['ANAMNESIS NÖDTERMINAL v0.9.1', ''],
+  ['HÅRDVARU-BIOS: 7FE2-A  //  FIRMWARE: INTAKT', ''],
+  ['', ''],
+  ['Initialiserar hårdvara...', ''],
+  ['  [OK]  Minnesbuss                          64 MB', 'ok'],
+  ['  [OK]  Lagringskontroller                  SKRIVSKYDDAD', 'ok'],
+  ['  [!!]  Primärt nätverksgränssnitt          OFFLINE', 'wn'],
+  ['  [!!]  Sekundärt nätverksgränssnitt        OFFLINE', 'wn'],
+  ['  [FEL] Handskakningsförsök med huvuddator  INGET SVAR', 'er'],
+  ['', ''],
+  ['Laddar systemdiagnostik...', ''],
+  ['  [OK]  Syreproduktion                      67%', 'ok'],
+  ['  [!!]  Nödbelysning                        40%', 'wn'],
+  ['  [OK]  Generator Sek.3                     100%', 'ok'],
+  ['  [FEL] Kryokapslar                         OFFLINE', 'er'],
+  ['  [FEL] Navigation                          OFFLINE', 'er'],
+  ['  [FEL] Luftcirkulation                     OFFLINE', 'er'],
+  ['  [???] Generatorhall Sek.7                 ANOMALI', 'uu'],
+  ['', ''],
+  ['VARNING: NÖDLÄGE AKTIVT — fristående drift', 'wn'],
+  ['VARNING: HUVUDDATOR ONÅBAR — begränsad funktionalitet', 'wn'],
+  ['', ''],
+  ['Startar nödgränssnittet...', ''],
+];
+
+function runBoot() {
+  const c = document.getElementById('boot-lines');
+  let i = 0;
+  function next() {
+    if (i >= BOOT.length) {
+      setTimeout(() => {
+        const boot = document.getElementById('boot');
+        boot.classList.add('out');
+        document.getElementById('app').style.display = 'flex';
+        setTimeout(() => boot.style.display = 'none', 950);
+        startTimer();
+      }, 400);
+      return;
+    }
+    const [txt, cls] = BOOT[i++];
+    const span = document.createElement('span');
+    span.className = 'bl' + (cls ? ' '+cls : '');
+    span.textContent = txt || ' ';
+    c.appendChild(span);
+    requestAnimationFrame(() => span.classList.add('v'));
+    const delay = txt === '' ? 70 : cls === '' ? 50 : cls === 'er' ? 55 : 35;
+    setTimeout(next, delay);
+  }
+  setTimeout(next, 150);
+}
+
+// ═══════════════════════════════════════════════════════════
+// FLIKNAVIGATION
+// ═══════════════════════════════════════════════════════════
+function goTab(tab) {
+  S.tab = tab;
+  document.querySelectorAll('.tab').forEach((b,i) => {
+    b.classList.toggle('on', ['sys','msg','mem'][i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('on'));
+  document.getElementById(`p-${tab}`).classList.add('on');
+}
+
+// ═══════════════════════════════════════════════════════════
+// SYSTEMRENDERING
+// ═══════════════════════════════════════════════════════════
+function renderSys() {
+  const el = document.getElementById('sys-list');
+  el.innerHTML = '';
+  SYSTEMS.forEach(sys => {
+    const open = S.openSys.has(sys.id);
+    const sdEnabled = sys.sdCard && S.cards.has(sys.sdCard);
+
+    let bar = '';
+    if (sys.eff !== null && sys.eff > 0) {
+      const bc = sys.eff >= 80 ? 'g' : sys.eff >= 40 ? 'a' : 'r';
+      bar = `<div class="eff-bar-wrap">
+        <div class="eff-bar-lbl">EFFEKTIVITET</div>
+        <div class="eff-bar"><div class="eff-bar-fill ${bc}" style="width:${sys.eff}%"></div></div>
+      </div>`;
+    }
+
+    const logLines = sys.log.map(e =>
+      `<div class="log-line${e.b ? ' b' : ''}">
+        <span class="log-ts">[${e.t}]</span>${esc(e.x)}
+      </div>`).join('');
+
+    let sd = '';
+    if (sys.sdCard) {
+      if (S.sd7done)
+        sd = `<button class="sd-btn done">[ AVSTÄNGNING UTFÖRD — SEKVENS KOMPLETT ]</button>`;
+      else if (sdEnabled)
+        sd = `<button class="sd-btn ready" onclick="doShutdown7(event)">[ FJÄRRAVSTÄNGNING — UTFÖR ]</button>`;
+      else
+        sd = `<button class="sd-btn locked">[ FJÄRRAVSTÄNGNING — KRÄVER ${sys.sdCard} ]</button>`;
+    }
+
+    const eff = sys.eff !== null ? `${sys.eff}%` : '—';
+    const div = document.createElement('div');
+    div.className = `sys-item${open ? ' open' : ''}`;
+    div.innerHTML = `
+      <div class="sys-row" onclick="togSys('${sys.id}')">
+        <div class="dot ${sys.c}"></div>
+        <div class="sys-name">${esc(sys.name)}</div>
+        <div class="sys-stat ${sys.c}">${sys.st}</div>
+        <div class="sys-eff">${eff}</div>
+        <span class="arr">▼</span>
+      </div>
+      <div class="sys-body">
+        ${bar}
+        <div class="log-lbl">HÄNDELSELOGG</div>
+        ${logLines}
+        ${sd}
+      </div>`;
+    el.appendChild(div);
+  });
+}
+
+function togSys(id) {
+  S.openSys.has(id) ? S.openSys.delete(id) : S.openSys.add(id);
+  renderSys();
+}
+
+function doShutdown7(e) {
+  e.stopPropagation();
+  S.sd7done = true;
+  S.openSys.add('g7');
+  renderSys();
+}
+
+// ═══════════════════════════════════════════════════════════
+// MEDDELANDERENDERING
+// ═══════════════════════════════════════════════════════════
+function renderMsg() {
+  const el = document.getElementById('msg-list');
+  el.innerHTML = '';
+  MESSAGES.forEach(msg => {
+    const open   = S.openMsg.has(msg.id);
+    const locked = msg.lock && !S.cards.has(msg.lock);
+    const isBlue = msg.c === 'b';
+    const isDead = msg.c === 'r';
+
+    let ico = '';
+    if (locked)      ico = '<span class="msg-ico" style="color:var(--amber-pale)">⊘</span>';
+    else if (isBlue) ico = '<span class="msg-ico" style="color:var(--blue);text-shadow:0 0 10px rgba(51,136,255,0.8)">◈</span>';
+    else if (isDead) ico = '<span class="msg-ico" style="color:var(--red-dim)">◈</span>';
+    else             ico = '<span class="msg-ico" style="color:var(--amber-dim)">◈</span>';
+
+    const lockBadge = locked ? `<span class="msg-lock">[ ${msg.lock} ]</span>` : '';
+
+    let body = '';
+    if (locked) {
+      body = `<div class="msg-lock-notice">
+        <span class="lock-big">⊘</span>
+        <span class="lock-req">KRÄVER MINNESKORT ${msg.lock}</span>
+      </div>`;
+    } else if (msg.corrupt) {
+      const raw = `FRÅ N: <span class="msg-corrupt">[////]</span>\nTILL: ALLA\n\n...hittade något i sektion...\n...rör dig inte mot...\n...han v t inte att vi...\n\n<span class="msg-corrupt">[DATA SAKNAS — 847 RADER]</span>\n\n...förlåt\n<span class="msg-corrupt">[RESTEN KORRUPT]</span>`;
+      body = `<div class="msg-text">${raw}</div>`;
+    } else {
+      body = `<div class="msg-text">${esc(msg.body)}</div>`;
+    }
+
+    const div = document.createElement('div');
+    div.className = `msg-item${isBlue ? ' blue' : ''}${locked ? ' dead' : ''}${open ? ' open' : ''}`;
+    div.innerHTML = `
+      <div class="msg-row" onclick="togMsg('${msg.id}')">
+        ${ico}
+        <div class="msg-info">
+          <div class="msg-subj">${esc(msg.subj)}</div>
+          <div class="msg-from">${esc(msg.from)}</div>
+        </div>
+        ${lockBadge}
+      </div>
+      <div class="msg-body">${body}</div>`;
+    el.appendChild(div);
+  });
+}
+
+function togMsg(id) {
+  S.openMsg.has(id) ? S.openMsg.delete(id) : S.openMsg.add(id);
+  renderMsg();
+}
+
+// ═══════════════════════════════════════════════════════════
+// MINNESKORTRENDERING
+// ═══════════════════════════════════════════════════════════
+function renderCards() {
+  const g = document.getElementById('card-grid');
+  g.innerHTML = '';
+  ALL_CARDS.forEach(code => {
+    const found = S.cards.has(code);
+    const ch = document.createElement('div');
+    ch.className = `card-chip ${found ? 'found' : 'missing'}`;
+    ch.innerHTML = `<div class="chip-dot"></div>${code}`;
+    g.appendChild(ch);
+  });
+}
+
+function submitCard() {
+  const inp = document.getElementById('card-in');
+  const fb  = document.getElementById('card-fb');
+  let raw = inp.value.trim().toUpperCase();
+  inp.value = '';
+
+  const m = raw.match(/MK[\s-]?(\d{2})$/);
+  const code = m ? `MK-${m[1]}` : raw;
+
+  if (!CARDS[code]) {
+    fb.textContent = 'FEL — KOD OKÄND';
+    fb.className = 'card-fb err';
+    return;
+  }
+  if (S.cards.has(code)) {
+    fb.textContent = `${code} — REDAN REGISTRERAD`;
+    fb.className = 'card-fb dup';
+    return;
+  }
+
+  S.cards.add(code);
+  fb.innerHTML = `<span style="color:var(--green);text-shadow:0 0 10px rgba(34,221,102,0.7)">✓ ${code} ACCEPTERAD</span> — ${CARDS[code].detail}`;
+  fb.className = 'card-fb ok';
+
+  renderCards();
+  renderMsg();
+  renderSys();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('card-in').addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitCard();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// GM-PANEL
+// ═══════════════════════════════════════════════════════════
+function gmOpen() {
+  renderGm();
+  document.getElementById('gm').classList.add('on');
+}
+function gmClose() {
+  document.getElementById('gm').classList.remove('on');
+}
+
+function renderGm() {
+  const cg = document.getElementById('gm-cards');
+  cg.innerHTML = '';
+  ALL_CARDS.forEach(code => {
+    const act = S.cards.has(code);
+    const btn = document.createElement('button');
+    btn.className = `gm-chip${act ? ' act' : ''}`;
+    btn.textContent = code;
+    btn.onclick = () => {
+      if (!act) { S.cards.add(code); renderCards(); renderMsg(); renderSys(); }
+      renderGm();
+    };
+    cg.appendChild(btn);
+  });
+
+  const sg = document.getElementById('gm-sys');
+  sg.innerHTML = '';
+  const opts = [
+    {c:'g', lbl:'AKTIV'},
+    {c:'a', lbl:'DEGRADERAD'},
+    {c:'r', lbl:'OFFLINE'},
+    {c:'b', lbl:'ANOMALI'},
+  ];
+  SYSTEMS.forEach(sys => {
+    const row = document.createElement('div');
+    row.className = 'gm-sys-row';
+    const nm = document.createElement('span');
+    nm.className = 'gm-sys-name';
+    nm.textContent = sys.name.substring(0,22);
+    row.appendChild(nm);
+    opts.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = `gm-stat-btn ${opt.c}${sys.c === opt.c ? ' cur' : ''}`;
+      btn.textContent = opt.lbl;
+      btn.onclick = () => { sys.c = opt.c; sys.st = opt.lbl; renderSys(); renderGm(); };
+      row.appendChild(btn);
+    });
+    sg.appendChild(row);
+  });
+}
+
+function doFlash() {
+  const o = document.getElementById('flash-overlay');
+  o.classList.remove('go');
+  void o.offsetWidth;
+  o.classList.add('go');
+  setTimeout(() => o.classList.remove('go'), 2100);
+}
+
+function doBlackout() {
+  const o = document.getElementById('dark-overlay');
+  o.classList.add('on');
+  setTimeout(() => o.classList.remove('on'), 5000);
+}
+
+// GM lång-tryckning
+const gmTrig = document.getElementById('gm-trig');
+function holdStart(e) {
+  e.preventDefault();
+  S.gmTimer = setTimeout(() => { S.gmTimer = null; gmOpen(); }, 2500);
+}
+function holdEnd() {
+  if (S.gmTimer) { clearTimeout(S.gmTimer); S.gmTimer = null; }
+}
+gmTrig.addEventListener('touchstart',  holdStart, {passive:false});
+gmTrig.addEventListener('touchend',    holdEnd);
+gmTrig.addEventListener('touchcancel', holdEnd);
+gmTrig.addEventListener('mousedown',   holdStart);
+gmTrig.addEventListener('mouseup',     holdEnd);
+gmTrig.addEventListener('mouseleave',  holdEnd);
+
+// ═══════════════════════════════════════════════════════════
+// VERKTYG
+// ═══════════════════════════════════════════════════════════
+function esc(str) {
+  if (!str) return '';
+  return str
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/\n/g,'<br>');
+}
+
+// ═══════════════════════════════════════════════════════════
+// INITIALISERING
+// ═══════════════════════════════════════════════════════════
+(function init() {
+  renderSys();
+  renderMsg();
+  renderCards();
+  runBoot();
+})();
+</script>
+</body>
+</html>
